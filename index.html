@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic Tac Toe</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--text:#111827;--cell:#e5e7eb;--x:#2563eb;--o:#dc2626;--win:#bbf7d0;--muted:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--text:#f9fafb;--cell:#374151;--x:#60a5fa;--o:#f87171;--win:#166534;--muted:#9ca3af}}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+.game{background:var(--card);padding:20px;border-radius:20px;width:min(340px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.15);text-align:center}
+h1{margin:0 0 12px;font-size:24px}
+select,button.reset{font:inherit;padding:8px 12px;border-radius:10px;border:0;background:var(--cell);color:var(--text);cursor:pointer}
+#status{margin:14px 0;font-size:18px;min-height:24px}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.cell{aspect-ratio:1;border:0;border-radius:12px;background:var(--cell);font-size:48px;font-weight:700;cursor:pointer}
+.cell.X{color:var(--x)}.cell.O{color:var(--o)}
+.cell.win{background:var(--win)}
+.score{color:var(--muted);font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="game">
+  <h1>Tic Tac Toe</h1>
+  <select id="mode">
+    <option value="cpu">You vs Computer</option>
+    <option value="two">Two Players</option>
+  </select>
+  <div id="status"></div>
+  <div class="board" id="board"></div>
+  <div class="score" id="score"></div>
+  <button class="reset" id="reset">New Game</button>
+</div>
+<script>
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const $board = document.getElementById("board");
+const $status = document.getElementById("status");
+const $score = document.getElementById("score");
+const $mode = document.getElementById("mode");
+let board, turn, over, winLine;
+const score = { X: 0, O: 0, draw: 0 };
+
+function result(b) {
+  for (const [a, c, d] of WINS)
+    if (b[a] && b[a] === b[c] && b[a] === b[d]) return { w: b[a], line: [a, c, d] };
+  return b.every(Boolean) ? { w: "draw", line: [] } : null;
+}
+
+// Computer plays O and never loses
+function minimax(b, p) {
+  const r = result(b);
+  if (r) return r.w === "O" ? 1 : r.w === "X" ? -1 : 0;
+  let best = p === "O" ? -2 : 2;
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = p;
+    const s = minimax(b, p === "O" ? "X" : "O");
+    b[i] = "";
+    best = p === "O" ? Math.max(best, s) : Math.min(best, s);
+  }
+  return best;
+}
+
+function aiMove() {
+  let bestScore = -2, bestIdx = -1;
+  for (let i = 0; i < 9; i++) {
+    if (board[i]) continue;
+    board[i] = "O";
+    const s = minimax(board, "X");
+    board[i] = "";
+    if (s > bestScore) { bestScore = s; bestIdx = i; }
+  }
+  play(bestIdx);
+}
+
+function play(i) {
+  board[i] = turn;
+  const r = result(board);
+  if (r) {
+    over = true; winLine = r.line; score[r.w]++;
+  } else {
+    turn = turn === "X" ? "O" : "X";
+  }
+  render();
+}
+
+function onCell(i) {
+  if (over || board[i]) return;
+  if ($mode.value === "cpu" && turn !== "X") return;
+  play(i);
+  if (!over && $mode.value === "cpu") setTimeout(aiMove, 300);
+}
+
+function render() {
+  $board.innerHTML = "";
+  board.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.className = "cell " + v + (winLine.includes(i) ? " win" : "");
+    b.textContent = v;
+    b.onclick = () => onCell(i);
+    $board.appendChild(b);
+  });
+  const r = result(board);
+  $status.textContent = r
+    ? (r.w === "draw" ? "It's a draw!" : r.w + " wins! 🎉")
+    : "Turn: " + turn;
+  $score.textContent = `X: ${score.X}   O: ${score.O}   Draws: ${score.draw}`;
+}
+
+function reset() {
+  board = Array(9).fill("");
+  turn = "X"; over = false; winLine = [];
+  render();
+}
+
+document.getElementById("reset").onclick = reset;
+$mode.onchange = reset;
+reset();
+</script>
+</body>
+</html>
